@@ -94,8 +94,6 @@
 
     <!-- LÓGICA JAVASCRIPT -->
     <script>
-        // 1. MAPEAMENTO DE ELEMENTOS DO DOM (HTML)
-        // Selecionamos os elementos do HTML para podermos interagir com eles no JavaScript.
         const formTarefa = document.getElementById('form-tarefa');
         const inputNovaTarefa = document.getElementById('input-nova-tarefa');
         const listaTarefas = document.getElementById('lista-tarefas');
@@ -105,31 +103,29 @@
         const limparConcluidasBtn = document.getElementById('limpar-concluidas');
         const mensagemErro = document.getElementById('mensagem-erro');
 
-        // Botões de filtro
         const filtroTodas = document.getElementById('filtro-todas');
         const filtroAtivas = document.getElementById('filtro-ativas');
         const filtroConcluidas = document.getElementById('filtro-concluidas');
 
-        // 2. ESTADO DA APLICAÇÃO (A nossa "Base de Dados" em memória)
-        // Cada tarefa será um objeto com: id (número único), texto (nome da tarefa) e concluida (verdadeiro/falso).
         let tarefas = [];
-        let filtroAtual = 'todas'; // Pode ser 'todas', 'ativas' ou 'concluidas'
+        let filtroAtual = 'todas';
 
-        // 3. FUNÇÃO PRINCIPAL: RENDERIZAR A LISTA
-        // Esta função lê o nosso array 'tarefas', aplica os filtros e reconstrói o HTML no ecrã.
-        function renderizarTarefas() {
-            // Limpa o conteúdo atual da lista para não duplicar
-            listaTarefas.innerHTML = '';
-
-            // Filtragem das tarefas com base no filtro selecionado
-            let tarefasFiltradas = tarefas;
-            if (filtroAtual === 'ativas') {
-                tarefasFiltradas = tarefas.filter(t => !t.concluida);
-            } else if (filtroAtual === 'concluidas') {
-                tarefasFiltradas = tarefas.filter(t => t.concluida);
+        async function fetchTodos() {
+            try {
+                const res = await fetch('/api/todos');
+                tarefas = await res.json();
+                renderizarTarefas();
+            } catch (err) {
+                console.error('Erro ao carregar tarefas', err);
             }
+        }
 
-            // Se não houver tarefas para mostrar, exibimos o "Estado Vazio"
+        function renderizarTarefas() {
+            listaTarefas.innerHTML = '';
+            let tarefasFiltradas = tarefas;
+            if (filtroAtual === 'ativas') tarefasFiltradas = tarefas.filter(t => !t.concluida);
+            if (filtroAtual === 'concluidas') tarefasFiltradas = tarefas.filter(t => t.concluida);
+
             if (tarefasFiltradas.length === 0) {
                 estadoVazio.classList.remove('hidden');
                 listaTarefas.classList.add('hidden');
@@ -138,30 +134,20 @@
                 listaTarefas.classList.remove('hidden');
             }
 
-            // Criação dos elementos visuais para cada tarefa
             tarefasFiltradas.forEach(tarefa => {
                 const li = document.createElement('li');
                 li.className = 'flex items-center justify-between p-4 hover:bg-slate-50 transition-colors group';
 
-                // Conteúdo da tarefa (Checkbox + Texto)
                 const divInfo = document.createElement('div');
                 divInfo.className = 'flex items-center gap-3 flex-1 cursor-pointer';
-                
-                // Criamos o evento de clique para marcar como concluída ao carregar na linha
-                divInfo.onclick = () => alternarEstadoTarefa(tarefa.id);
+                divInfo.onclick = () => alternarEstadoTarefa(tarefa.id, !tarefa.concluida);
 
-                // Checkbox estilizado (SVG)
                 const checkbox = document.createElement('div');
                 checkbox.className = `w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
-                    tarefa.concluida 
-                        ? 'bg-green-500 border-green-500 text-white' 
-                        : 'border-slate-300 bg-white group-hover:border-indigo-500'
+                    tarefa.concluida ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300 bg-white group-hover:border-indigo-500'
                 }`;
-                checkbox.innerHTML = tarefa.concluida 
-                    ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>'
-                    : '';
+                checkbox.innerHTML = tarefa.concluida ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : '';
 
-                // Texto da tarefa
                 const spanTexto = document.createElement('span');
                 spanTexto.className = `text-sm text-slate-700 transition-all ${tarefa.concluida ? 'strike-through' : ''}`;
                 spanTexto.textContent = tarefa.texto;
@@ -169,120 +155,84 @@
                 divInfo.appendChild(checkbox);
                 divInfo.appendChild(spanTexto);
 
-                // Botão de Eliminar (Ícone do caixote do lixo)
                 const botaoEliminar = document.createElement('button');
                 botaoEliminar.className = 'text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100';
                 botaoEliminar.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>';
-                botaoEliminar.onclick = (e) => {
-                    e.stopPropagation(); // Evita que o clique também ative o "alternarEstadoTarefa"
-                    eliminarTarefa(tarefa.id);
-                };
+                botaoEliminar.onclick = (e) => { e.stopPropagation(); eliminarTarefa(tarefa.id); };
 
                 li.appendChild(divInfo);
                 li.appendChild(botaoEliminar);
                 listaTarefas.appendChild(li);
             });
 
-            // Atualizar o contador e controlos adicionais
             atualizarContador();
             atualizarFiltrosVisuais();
         }
 
-        // 4. ADICIONAR TAREFA
-        formTarefa.addEventListener('submit', (e) => {
-            e.preventDefault(); // Impede o envio real do formulário (recarregamento de página)
-
+        formTarefa.addEventListener('submit', async (e) => {
+            e.preventDefault();
             const textoTarefa = inputNovaTarefa.value.trim();
-
-            if (textoTarefa === '') {
+            if (!textoTarefa) {
                 mensagemErro.classList.remove('hidden');
                 return;
             }
-
             mensagemErro.classList.add('hidden');
-
-            // Criamos o novo objeto de tarefa
-            const novaTarefa = {
-                id: Date.now(), // Usamos o timestamp atual como um ID único
-                texto: textoTarefa,
-                concluida: false
-            };
-
-            // Adicionamos ao nosso array
-            tarefas.push(novaTarefa);
-
-            // Limpamos o campo de texto
-            inputNovaTarefa.value = '';
-
-            // Renderizamos novamente a lista atualizada
-            renderizarTarefas();
+            try {
+                await fetch('/api/todos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: textoTarefa }) });
+                inputNovaTarefa.value = '';
+                fetchTodos();
+            } catch (err) {
+                console.error('Erro ao adicionar tarefa', err);
+            }
         });
 
-        // 5. MARCAR / DESMARCAR TAREFA
-        function alternarEstadoTarefa(id) {
-            tarefas = tarefas.map(t => {
-                if (t.id === id) {
-                    return { ...t, concluida: !t.concluida };
-                }
-                return t;
-            });
-            renderizarTarefas();
+        async function alternarEstadoTarefa(id, novoEstado) {
+            try {
+                await fetch(`/api/todos/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ concluida: novoEstado }) });
+                fetchTodos();
+            } catch (err) {
+                console.error('Erro ao atualizar tarefa', err);
+            }
         }
 
-        // 6. ELIMINAR TAREFA
-        function eliminarTarefa(id) {
-            // Filtramos o array para manter apenas as tarefas que NÃO têm o ID selecionado
-            tarefas = tarefas.filter(t => t.id !== id);
-            renderizarTarefas();
+        async function eliminarTarefa(id) {
+            try {
+                await fetch(`/api/todos/${id}`, { method: 'DELETE' });
+                fetchTodos();
+            } catch (err) {
+                console.error('Erro ao eliminar tarefa', err);
+            }
         }
 
-        // 7. ATUALIZAR CONTADOR E BOTÕES DE AÇÕES
         function atualizarContador() {
             const ativasCount = tarefas.filter(t => !t.concluida).length;
             const concluidasCount = tarefas.filter(t => t.concluida).length;
-
             contadorTarefas.textContent = `${ativasCount} ${ativasCount === 1 ? 'tarefa pendente' : 'tarefas pendentes'}`;
-
-            // Mostrar ou ocultar o botão "Limpar Concluídas" no rodapé
-            if (concluidasCount > 0) {
-                rodapeAcoes.classList.remove('hidden');
-            } else {
-                rodapeAcoes.classList.add('hidden');
-            }
+            if (concluidasCount > 0) rodapeAcoes.classList.remove('hidden'); else rodapeAcoes.classList.add('hidden');
         }
 
-        // 8. GERIR OS FILTROS VISUAIS
         function atualizarFiltrosVisuais() {
-            // Repõe o estilo dos três botões para o padrão inativo
-            [filtroTodas, filtroAtivas, filtroConcluidas].forEach(btn => {
-                btn.className = 'hover:text-indigo-600 focus:outline-none transition-colors';
-            });
-
-            // Aplica destaque (cor indigo e negrito) ao filtro que estiver ativo
-            if (filtroAtual === 'todas') {
-                filtroTodas.className = 'text-indigo-600 font-semibold focus:outline-none';
-            } else if (filtroAtual === 'ativas') {
-                filtroAtivas.className = 'text-indigo-600 font-semibold focus:outline-none';
-            } else if (filtroAtual === 'concluidas') {
-                filtroConcluidas.className = 'text-indigo-600 font-semibold focus:outline-none';
-            }
+            [filtroTodas, filtroAtivas, filtroConcluidas].forEach(btn => { btn.className = 'hover:text-indigo-600 focus:outline-none transition-colors'; });
+            if (filtroAtual === 'todas') filtroTodas.className = 'text-indigo-600 font-semibold focus:outline-none';
+            if (filtroAtual === 'ativas') filtroAtivas.className = 'text-indigo-600 font-semibold focus:outline-none';
+            if (filtroAtual === 'concluidas') filtroConcluidas.className = 'text-indigo-600 font-semibold focus:outline-none';
         }
 
-        // Eventos de clique para cada filtro
         filtroTodas.onclick = () => { filtroAtual = 'todas'; renderizarTarefas(); };
         filtroAtivas.onclick = () => { filtroAtual = 'ativas'; renderizarTarefas(); };
         filtroConcluidas.onclick = () => { filtroAtual = 'concluidas'; renderizarTarefas(); };
 
-        // 9. LIMPAR TAREFAS CONCLUÍDAS
-        limparConcluidasBtn.onclick = () => {
-            // Ficamos apenas com as tarefas que não estão concluídas
-            tarefas = tarefas.filter(t => !t.concluida);
-            renderizarTarefas();
+        limparConcluidasBtn.onclick = async () => {
+            try {
+                await fetch('/api/clear-completed', { method: 'POST' });
+                fetchTodos();
+            } catch (err) {
+                console.error('Erro ao limpar concluídas', err);
+            }
         };
 
-        // RENDERIZAÇÃO INICIAL
-        // Chamada quando a página carrega pela primeira vez para iniciar o estado
-        renderizarTarefas();
+        // Inicializa carregando do servidor
+        fetchTodos();
     </script>
 </body>
 </html>
