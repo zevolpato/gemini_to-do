@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>O Meu To-Do List</title>
+    <!-- Tailwind CSS para estilização rápida e moderna -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Transição suave para riscar as tarefas concluídas */
+        .strike-through {
+            text-decoration: line-through;
+            opacity: 0.5;
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col justify-between font-sans">
+
+    <!-- Container Principal -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+            
+            <!-- Cabeçalho -->
+            <div class="bg-indigo-600 p-6 text-white text-center">
+                <h1 class="text-2xl font-bold tracking-tight">Lista de Tarefas</h1>
+                <p class="text-indigo-200 text-sm mt-1">Organiza o teu dia de forma simples</p>
+            </div>
+
+            <!-- Área de Entrada (Input) -->
+            <div class="p-6 border-b border-slate-100 bg-slate-50/50">
+                <form id="form-tarefa" class="flex gap-2">
+                    <input 
+                        type="text" 
+                        id="input-nova-tarefa" 
+                        placeholder="O que precisas de fazer hoje?" 
+                        class="flex-1 px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm transition-all"
+                        required
+                    />
+                    <button 
+                        type="submit" 
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-5 py-3 rounded-xl text-sm transition-colors duration-200 flex items-center justify-center"
+                    >
+                        Adicionar
+                    </button>
+                </form>
+                <!-- Mensagem de feedback (caso o utilizador tente submeter algo vazio) -->
+                <p id="mensagem-erro" class="text-red-500 text-xs mt-2 hidden">Por favor, escreve uma tarefa válida!</p>
+            </div>
+
+            <!-- Filtros de Visualização -->
+            <div class="px-6 py-3 bg-slate-50 border-b border-slate-100 flex justify-between items-center text-xs text-slate-500 font-medium">
+                <span id="contador-tarefas">0 tarefas pendentes</span>
+                <div class="flex gap-2">
+                    <button id="filtro-todas" class="text-indigo-600 font-semibold focus:outline-none">Todas</button>
+                    <span class="text-slate-300">|</span>
+                    <button id="filtro-ativas" class="hover:text-indigo-600 focus:outline-none">Ativas</button>
+                    <span class="text-slate-300">|</span>
+                    <button id="filtro-concluidas" class="hover:text-indigo-600 focus:outline-none">Concluídas</button>
+                </div>
+            </div>
+
+            <!-- Lista de Tarefas -->
+            <ul id="lista-tarefas" class="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+                <!-- As tarefas serão inseridas aqui dinamicamente via JavaScript -->
+            </ul>
+
+            <!-- Estado Vazio (Mostrado quando não há tarefas) -->
+            <div id="estado-vazio" class="p-8 text-center flex flex-col items-center justify-center">
+                <svg class="w-16 h-16 text-slate-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                </svg>
+                <p class="text-slate-500 text-sm font-medium">Excelente! Não tens tarefas pendentes.</p>
+                <p class="text-slate-400 text-xs mt-1">Adiciona uma tarefa acima para começar.</p>
+            </div>
+
+            <!-- Ações de Rodapé -->
+            <div id="rodape-acoes" class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end hidden">
+                <button 
+                    id="limpar-concluidas" 
+                    class="text-xs text-red-500 hover:text-red-700 hover:underline font-medium transition-colors"
+                >
+                    Limpar Concluídas
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Rodapé de Créditos -->
+    <footer class="text-center py-4 text-xs text-slate-400">
+        Criado com ❤️ para aprender Programação
+    </footer>
+
+    <!-- LÓGICA JAVASCRIPT -->
+    <script>
+        // 1. MAPEAMENTO DE ELEMENTOS DO DOM (HTML)
+        // Selecionamos os elementos do HTML para podermos interagir com eles no JavaScript.
+        const formTarefa = document.getElementById('form-tarefa');
+        const inputNovaTarefa = document.getElementById('input-nova-tarefa');
+        const listaTarefas = document.getElementById('lista-tarefas');
+        const estadoVazio = document.getElementById('estado-vazio');
+        const contadorTarefas = document.getElementById('contador-tarefas');
+        const rodapeAcoes = document.getElementById('rodape-acoes');
+        const limparConcluidasBtn = document.getElementById('limpar-concluidas');
+        const mensagemErro = document.getElementById('mensagem-erro');
+
+        // Botões de filtro
+        const filtroTodas = document.getElementById('filtro-todas');
+        const filtroAtivas = document.getElementById('filtro-ativas');
+        const filtroConcluidas = document.getElementById('filtro-concluidas');
+
+        // 2. ESTADO DA APLICAÇÃO (A nossa "Base de Dados" em memória)
+        // Cada tarefa será um objeto com: id (número único), texto (nome da tarefa) e concluida (verdadeiro/falso).
+        let tarefas = [];
+        let filtroAtual = 'todas'; // Pode ser 'todas', 'ativas' ou 'concluidas'
+
+        // 3. FUNÇÃO PRINCIPAL: RENDERIZAR A LISTA
+        // Esta função lê o nosso array 'tarefas', aplica os filtros e reconstrói o HTML no ecrã.
+        function renderizarTarefas() {
+            // Limpa o conteúdo atual da lista para não duplicar
+            listaTarefas.innerHTML = '';
+
+            // Filtragem das tarefas com base no filtro selecionado
+            let tarefasFiltradas = tarefas;
+            if (filtroAtual === 'ativas') {
+                tarefasFiltradas = tarefas.filter(t => !t.concluida);
+            } else if (filtroAtual === 'concluidas') {
+                tarefasFiltradas = tarefas.filter(t => t.concluida);
+            }
+
+            // Se não houver tarefas para mostrar, exibimos o "Estado Vazio"
+            if (tarefasFiltradas.length === 0) {
+                estadoVazio.classList.remove('hidden');
+                listaTarefas.classList.add('hidden');
+            } else {
+                estadoVazio.classList.add('hidden');
+                listaTarefas.classList.remove('hidden');
+            }
+
+            // Criação dos elementos visuais para cada tarefa
+            tarefasFiltradas.forEach(tarefa => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between p-4 hover:bg-slate-50 transition-colors group';
+
+                // Conteúdo da tarefa (Checkbox + Texto)
+                const divInfo = document.createElement('div');
+                divInfo.className = 'flex items-center gap-3 flex-1 cursor-pointer';
+                
+                // Criamos o evento de clique para marcar como concluída ao carregar na linha
+                divInfo.onclick = () => alternarEstadoTarefa(tarefa.id);
+
+                // Checkbox estilizado (SVG)
+                const checkbox = document.createElement('div');
+                checkbox.className = `w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
+                    tarefa.concluida 
+                        ? 'bg-green-500 border-green-500 text-white' 
+                        : 'border-slate-300 bg-white group-hover:border-indigo-500'
+                }`;
+                checkbox.innerHTML = tarefa.concluida 
+                    ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>'
+                    : '';
+
+                // Texto da tarefa
+                const spanTexto = document.createElement('span');
+                spanTexto.className = `text-sm text-slate-700 transition-all ${tarefa.concluida ? 'strike-through' : ''}`;
+                spanTexto.textContent = tarefa.texto;
+
+                divInfo.appendChild(checkbox);
+                divInfo.appendChild(spanTexto);
+
+                // Botão de Eliminar (Ícone do caixote do lixo)
+                const botaoEliminar = document.createElement('button');
+                botaoEliminar.className = 'text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100';
+                botaoEliminar.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>';
+                botaoEliminar.onclick = (e) => {
+                    e.stopPropagation(); // Evita que o clique também ative o "alternarEstadoTarefa"
+                    eliminarTarefa(tarefa.id);
+                };
+
+                li.appendChild(divInfo);
+                li.appendChild(botaoEliminar);
+                listaTarefas.appendChild(li);
+            });
+
+            // Atualizar o contador e controlos adicionais
+            atualizarContador();
+            atualizarFiltrosVisuais();
+        }
+
+        // 4. ADICIONAR TAREFA
+        formTarefa.addEventListener('submit', (e) => {
+            e.preventDefault(); // Impede o envio real do formulário (recarregamento de página)
+
+            const textoTarefa = inputNovaTarefa.value.trim();
+
+            if (textoTarefa === '') {
+                mensagemErro.classList.remove('hidden');
+                return;
+            }
+
+            mensagemErro.classList.add('hidden');
+
+            // Criamos o novo objeto de tarefa
+            const novaTarefa = {
+                id: Date.now(), // Usamos o timestamp atual como um ID único
+                texto: textoTarefa,
+                concluida: false
+            };
+
+            // Adicionamos ao nosso array
+            tarefas.push(novaTarefa);
+
+            // Limpamos o campo de texto
+            inputNovaTarefa.value = '';
+
+            // Renderizamos novamente a lista atualizada
+            renderizarTarefas();
+        });
+
+        // 5. MARCAR / DESMARCAR TAREFA
+        function alternarEstadoTarefa(id) {
+            tarefas = tarefas.map(t => {
+                if (t.id === id) {
+                    return { ...t, concluida: !t.concluida };
+                }
+                return t;
+            });
+            renderizarTarefas();
+        }
+
+        // 6. ELIMINAR TAREFA
+        function eliminarTarefa(id) {
+            // Filtramos o array para manter apenas as tarefas que NÃO têm o ID selecionado
+            tarefas = tarefas.filter(t => t.id !== id);
+            renderizarTarefas();
+        }
+
+        // 7. ATUALIZAR CONTADOR E BOTÕES DE AÇÕES
+        function atualizarContador() {
+            const ativasCount = tarefas.filter(t => !t.concluida).length;
+            const concluidasCount = tarefas.filter(t => t.concluida).length;
+
+            contadorTarefas.textContent = `${ativasCount} ${ativasCount === 1 ? 'tarefa pendente' : 'tarefas pendentes'}`;
+
+            // Mostrar ou ocultar o botão "Limpar Concluídas" no rodapé
+            if (concluidasCount > 0) {
+                rodapeAcoes.classList.remove('hidden');
+            } else {
+                rodapeAcoes.classList.add('hidden');
+            }
+        }
+
+        // 8. GERIR OS FILTROS VISUAIS
+        function atualizarFiltrosVisuais() {
+            // Repõe o estilo dos três botões para o padrão inativo
+            [filtroTodas, filtroAtivas, filtroConcluidas].forEach(btn => {
+                btn.className = 'hover:text-indigo-600 focus:outline-none transition-colors';
+            });
+
+            // Aplica destaque (cor indigo e negrito) ao filtro que estiver ativo
+            if (filtroAtual === 'todas') {
+                filtroTodas.className = 'text-indigo-600 font-semibold focus:outline-none';
+            } else if (filtroAtual === 'ativas') {
+                filtroAtivas.className = 'text-indigo-600 font-semibold focus:outline-none';
+            } else if (filtroAtual === 'concluidas') {
+                filtroConcluidas.className = 'text-indigo-600 font-semibold focus:outline-none';
+            }
+        }
+
+        // Eventos de clique para cada filtro
+        filtroTodas.onclick = () => { filtroAtual = 'todas'; renderizarTarefas(); };
+        filtroAtivas.onclick = () => { filtroAtual = 'ativas'; renderizarTarefas(); };
+        filtroConcluidas.onclick = () => { filtroAtual = 'concluidas'; renderizarTarefas(); };
+
+        // 9. LIMPAR TAREFAS CONCLUÍDAS
+        limparConcluidasBtn.onclick = () => {
+            // Ficamos apenas com as tarefas que não estão concluídas
+            tarefas = tarefas.filter(t => !t.concluida);
+            renderizarTarefas();
+        };
+
+        // RENDERIZAÇÃO INICIAL
+        // Chamada quando a página carrega pela primeira vez para iniciar o estado
+        renderizarTarefas();
+    </script>
+</body>
+</html>
